@@ -431,7 +431,25 @@ class Screens:
         elif event.ui_element in (
             Screens.menu_buttons["back_to_camp"],
             Screens.menu_buttons["heading"],
+        ) or (
+            hasattr(Screens.menu_buttons["heading"], "parent_button")
+            and event.ui_element == Screens.menu_buttons["heading"].parent_button
         ):
+            self.change_screen(GameScreen.CAMP)
+
+        # SWITCH VIEWED CLAN
+        elif (
+            hasattr(Screens.menu_buttons["heading"], "child_buttons")
+            and event.ui_element in Screens.menu_buttons["heading"].child_buttons
+        ):
+            game.selected_clan = next(
+                (
+                    c for c in [game.clan] + game.clan.all_other_clans
+                    if c.name == event.ui_element.text
+                ),
+                game.clan,
+            )
+
             self.change_screen(GameScreen.CAMP)
         # VIEW CATS
         elif event.ui_element == Screens.menu_buttons["cats"]:
@@ -456,8 +474,13 @@ class Screens:
     @classmethod
     def update_heading_text(cls, text, text_kwargs=None):
         """Updates the menu heading text"""
-        cls.menu_buttons["heading"].set_text(text, text_kwargs=text_kwargs)
+        heading = cls.menu_buttons["heading"]
 
+        if hasattr(heading, "parent_button"):
+            heading.parent_button.set_text(text, text_kwargs=text_kwargs)
+        else:
+            heading.set_text(text, text_kwargs=text_kwargs)
+            
     def add_bgs(
         self,
         bgs: Dict[str, pygame.Surface],
@@ -670,10 +693,14 @@ class Screens:
         Used to save a dictionary of data to help rebuild the screen the way it was when we return.
         :return: A dictionary of data to be used later to rebuild the screen
         """
+        heading = scripts.screens.screens_core.screens_core.menu_buttons["heading"]
+
         return {
-            "heading": scripts.screens.screens_core.screens_core.menu_buttons[
-                "heading"
-            ].text
+            "heading": (
+                heading.parent_button.text
+                if hasattr(heading, "parent_button")
+                else heading.text
+            )
         }
 
     def display_change_load(self, variable_dict: Dict):
@@ -682,9 +709,7 @@ class Screens:
         :return: None
         """
         try:
-            scripts.screens.screens_core.screens_core.menu_buttons["heading"].set_text(
-                variable_dict.pop("heading")
-            )
+            self.update_heading_text(variable_dict.pop("heading"))
         except KeyError:
             pass
 

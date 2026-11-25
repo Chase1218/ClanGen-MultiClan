@@ -69,14 +69,17 @@ def find_new_frequency(used_frequencies: set) -> int:
         return 4
 
 
-def event_for_location(locations: list) -> bool:
+def event_for_location(locations: list, clan=None) -> bool:
     """
     Checks if the clan is within the allowed locations.
     """
     if "any" in locations or not locations:
         return True
 
-    if not game.clan:
+    if clan is None:
+        clan = game.clan
+
+    if not clan:
         return False
 
     is_exclusionary = _check_for_exclusionary_value(locations)
@@ -94,13 +97,13 @@ def event_for_location(locations: list) -> bool:
             req_biome = place
             req_camps = ["any"]
 
-        if game.clan.override_biome:
-            if req_biome == game.clan.override_biome:
-                if "any" in req_camps or game.clan.camp_bg in req_camps:
+        if getattr(clan, "override_biome", None):
+            if req_biome == getattr(clan, "override_biome", None):
+                if "any" in req_camps or clan.camp_bg in req_camps:
                     return not is_exclusionary
 
-        elif req_biome == game.clan.biome.lower():
-            if "any" in req_camps or game.clan.camp_bg in req_camps:
+        elif req_biome == clan.biome.lower():
+            if "any" in req_camps or clan.camp_bg in req_camps:
                 return not is_exclusionary
 
     return is_exclusionary

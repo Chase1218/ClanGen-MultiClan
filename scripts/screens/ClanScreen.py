@@ -88,8 +88,17 @@ class ClanScreen(Screens):
         self.show_mute_buttons()
         self.update_camp_bg()
         switch_set_value(Switch.cat, None)
-        if game.clan.biome + game.clan.camp_bg in constants.LAYOUTS:
-            self.layout = constants.LAYOUTS[game.clan.biome + game.clan.camp_bg]
+        viewed_clan = game.selected_clan or game.clan
+
+        # Fall back to the player's camp for older saves
+        # that don't have assigned camps yet
+        biome = viewed_clan.biome or game.clan.biome
+        camp_bg = viewed_clan.camp_bg or game.clan.camp_bg
+
+        layout_key = biome + camp_bg
+
+        if layout_key in constants.LAYOUTS:
+            self.layout = constants.LAYOUTS[layout_key]
         else:
             self.layout = constants.LAYOUTS["default"]
 
@@ -99,7 +108,7 @@ class ClanScreen(Screens):
         self.choose_cat_positions()
 
         self.set_disabled_menu_buttons(["camp_screen"])
-        self.update_heading_text(game.clan.name)
+        self.update_heading_text((game.selected_clan or game.clan).name)
         self.show_menu_buttons()
         Screens.menu_buttons["back_to_camp"].hide()
 
@@ -293,15 +302,20 @@ class ClanScreen(Screens):
         leaves = ["newleaf", "greenleaf", "leafbare", "leaffall"]
         camp_nr = game.clan.camp_bg
 
-        if camp_nr is None:
-            camp_nr = "camp1"
-            game.clan.camp_bg = camp_nr
+        # Use the camp belonging to the Clan currently being viewed.
+        viewed_clan = game.selected_clan or game.clan
+
+        camp_nr = viewed_clan.camp_bg
+        biome = viewed_clan.biome
 
         available_biome = ["Forest", "Mountainous", "Plains", "Beach"]
-        biome = game.clan.biome
-        if biome not in available_biome:
-            biome = available_biome[0]
-            game.clan.biome = biome
+
+        if not camp_nr or biome not in available_biome:
+            raise ValueError(
+                f"{viewed_clan.name} has no valid biome/camp assignment: "
+                f"{biome}, {camp_nr}"
+            )
+
         biome = biome.lower()
 
         all_backgrounds = []
@@ -395,8 +409,13 @@ class ClanScreen(Screens):
         for x in all_dens:
             first_choices[x].extend(first_choices[x])
 
-        for x in game.clan.clan_cats:
-            if not Cat.all_cats[x].status.alive_in_player_clan:
+        viewed_clan = game.selected_clan or game.clan
+
+        for x in Cat.all_cats:
+            if (
+                Cat.all_cats[x].status.group_ID != viewed_clan.group_ID
+                or Cat.all_cats[x].dead
+            ):
                 continue
 
             base_pos = None

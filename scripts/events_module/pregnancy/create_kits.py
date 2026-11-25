@@ -302,7 +302,7 @@ def get_kits(
                 for i in Cat.all_cats.values()
                 if i.status.group_ID == cat.status.group_ID
                 and not i.dead
-                and not i.status.is_clancat
+                and i.status.is_clancat
             ]
         # if they aren't, then they only know parents, sibling rels will be added later
         elif cat:

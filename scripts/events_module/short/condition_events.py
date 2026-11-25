@@ -205,7 +205,7 @@ class Condition_Events:
                     event, 
                     types, 
                     cat_dict={"m_c": cat},
-                    clan=cat.status.group_ID
+                    clan=cat.status.get_last_living_group() if cat.dead else cat.status.group_ID
                     )
             )
             return
@@ -357,7 +357,7 @@ class Condition_Events:
                     event_string, 
                     types, 
                     cat_dict=cat_dict,
-                    clan=cat.status.group_ID
+                    clan=cat.status.get_last_living_group() if cat.dead else cat.status.group_ID
                 )
             )
 
@@ -935,7 +935,7 @@ class Condition_Events:
                     event_string, 
                     types, 
                     cat_dict=cat_dict,
-                    clan=cat.status.group_ID
+                    clan=cat.status.get_last_living_group() if cat.dead else cat.status.group_ID
                 )
             )
 

@@ -367,8 +367,28 @@ class Clan:
         rank_weights = get_config("clan_creation.rank_weights")
         cat_range = get_config("clan_creation.neighbourclan_cats")
         number_other_clans = randint(3, 5)
+        # All available biome and camp combinations.
+        available_camps = [
+            (biome, f"camp{camp_number}")
+            for biome in ("Forest", "Mountainous", "Plains", "Beach")
+            for camp_number in range(1, 5)
+        ]
+
+        # Reserve the player's chosen camp.
+        player_camp = (self.biome, self.camp_bg)
+
+        if player_camp in available_camps:
+            available_camps.remove(player_camp)
         for _ in range(number_other_clans):
-            other_clan = OtherClan(clancount=self.clancount)
+            # Randomly select an unused biome/camp combination.
+            chosen_biome, chosen_camp = choice(available_camps)
+            available_camps.remove((chosen_biome, chosen_camp))
+
+            other_clan = OtherClan(
+                clancount=self.clancount,
+                biome=chosen_biome,
+                camp_bg=chosen_camp,
+            )
             self.all_other_clans.append(other_clan)
             self.set_relations(self, other_clan, other_clan.relations)
             for existing_clan in self.all_other_clans:
@@ -943,6 +963,8 @@ class Clan:
                         medicine_cat=other_clan.get("medicine_cat"),
                         ID=ID,
                         reputation=other_clan.get("reputation"),
+                        biome=other_clan.get("biome"),
+                        camp_bg=other_clan.get("camp_bg"),
                     )
                 )
         else:
@@ -965,6 +987,36 @@ class Clan:
                     game.clan.all_other_clans.append(
                         OtherClan(name, int(relation), temper, symbol)
                     )
+
+        # Assign unique camps to Clans from older MultiClan saves.
+        if game.clan.clancount == "multiclan":
+            used_camps = {
+                (game.clan.biome, game.clan.camp_bg)
+            }
+
+            # Reserve camps already assigned to neighbouring Clans.
+            for other in game.clan.all_other_clans:
+                if other.biome and other.camp_bg:
+                    used_camps.add((other.biome, other.camp_bg))
+
+            # Build the pool of unused camps.
+            available_camps = [
+                (biome, f"camp{number}")
+                for biome in ("Forest", "Mountainous", "Plains", "Beach")
+                for number in range(1, 5)
+                if (biome, f"camp{number}") not in used_camps
+            ]
+
+            # Give each unassigned Clan its own camp.
+            for other in game.clan.all_other_clans:
+                if other.biome and other.camp_bg:
+                    continue
+
+                chosen_biome, chosen_camp = choice(available_camps)
+                available_camps.remove((chosen_biome, chosen_camp))
+
+                other.biome = chosen_biome
+                other.camp_bg = chosen_camp
 
         for other_clan in game.clan.all_other_clans:
             for existing_clan in game.clan.all_other_clans:
@@ -1485,12 +1537,17 @@ class OtherClan:
         medicine_cat=None,
         ID: int = 0,
         reputation=None,
+        biome=None,
+        camp_bg=None,
     ):
         self.group_ID = ID
         self.clancount = clancount
         if not self.group_ID:
             self.group_ID = game.get_free_group_ID(CatGroup.OTHER_CLAN)
         game.clan.other_clan_IDs.append(self.group_ID)
+
+        self.biome = biome
+        self.camp_bg = camp_bg
 
         self.name = name
         if not self.prefix:  # find name if clan has no name yet
@@ -1628,6 +1685,8 @@ class OtherClan:
             "deputy": self.deputy.ID if self.deputy else None,
             "medicine_cat": self.medicine_cat.ID if self.medicine_cat else None,
             "reputation": self.reputation,
+            "biome": self.biome,
+            "camp_bg": self.camp_bg,
         }
 
     def get_standing(self) -> Literal["ally", "neutral", "hostile"]:

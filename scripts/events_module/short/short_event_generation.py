@@ -62,7 +62,7 @@ def create_short_event(
     """
 
     if clan is None:
-        clan = game.clan
+        clan = main_cat.status.fetch_clan_object(game.clan) or game.clan
 
     if future_event and (
         not main_cat.status.alive_in_player_clan
@@ -128,6 +128,7 @@ def create_short_event(
         events = find_needed_events(
             frequency,
             event_type,
+            clan=clan,
         )
 
         chosen_event, random_cat = filter_events(
@@ -208,6 +209,7 @@ def create_short_event(
         if chosen_event.event_id in (
             "gen_new_cat_anyotherclancat1",
             "gen_new_cat_anyotherclancat2",
+            "gen_new_cat_war_any1",
         ):
             eligible_warriors = [
                 c for c in Cat.all_cats.values()
@@ -218,6 +220,69 @@ def create_short_event(
 
             chosen_event.defecting_cat = random.choice(eligible_warriors)
         
+        if chosen_event.event_id == "gen_new_cat_war_anydefect1":
+            chosen_event.defecting_cat = other_clan.deputy
+
+        if chosen_event.event_id == "gen_new_cat_war_anydefect2":
+            chosen_event.defecting_cat = other_clan.medicine_cat
+
+        if chosen_event.event_id == "gen_new_cat_war_queen_with_litter":
+            eligible_queens = [
+                queen for queen in Cat.all_cats.values()
+                if not queen.dead
+                and queen.status.group_ID == other_clan.group_ID
+                and queen.status.rank == CatRank.WARRIOR
+                and any(
+                    kit.parent1 == queen.ID
+                    and not kit.dead
+                    and kit.status.group_ID == other_clan.group_ID
+                    and kit.age.is_baby()
+                    for kit in Cat.all_cats.values()
+                )
+            ]
+
+            chosen_event.defecting_queen = random.choice(eligible_queens)
+
+            chosen_event.defecting_kits = [
+                kit for kit in Cat.all_cats.values()
+                if kit.parent1 == chosen_event.defecting_queen.ID
+                and not kit.dead
+                and kit.status.group_ID == other_clan.group_ID
+                and kit.age.is_baby()
+            ]
+
+        if chosen_event.event_id in (
+            "gen_new_cat_war_stolenkits1",
+            "gen_new_cat_war_stolenkits2",
+        ):
+            eligible_parents = [
+                parent for parent in Cat.all_cats.values()
+                if not parent.dead
+                and parent.status.group_ID == other_clan.group_ID
+                and any(
+                    kit.parent1 == parent.ID
+                    and not kit.dead
+                    and kit.status.group_ID == other_clan.group_ID
+                    and kit.age.is_baby()
+                    for kit in Cat.all_cats.values()
+                )
+            ]
+
+            chosen_event.stolen_parent = random.choice(eligible_parents)
+
+            available_kits = [
+                kit for kit in Cat.all_cats.values()
+                if kit.parent1 == chosen_event.stolen_parent.ID
+                and not kit.dead
+                and kit.status.group_ID == other_clan.group_ID
+                and kit.age.is_baby()
+            ]
+
+            if chosen_event.event_id == "gen_new_cat_war_stolenkits1":
+                chosen_event.stolen_kits = available_kits
+            else:
+                chosen_event.stolen_kits = [random.choice(available_kits)]
+
         used_events.add(chosen_event.event_id)
         # set future event trigger status
         if future_event:
@@ -238,7 +303,7 @@ def create_short_event(
         return
 
 
-def find_needed_events(frequency, event_type=None) -> list:
+def find_needed_events(frequency, event_type=None, clan=None) -> list:
     """
     Handles detecting the biome and collecting all events possible for biome and type
     :param frequency: The event frequency to look for
@@ -247,9 +312,10 @@ def find_needed_events(frequency, event_type=None) -> list:
     event_list = []
 
     # skip the rest of the loading if there is an unrecognized biome
-    temp_biome = (
-        game.clan.biome if not game.clan.override_biome else game.clan.override_biome
-    )
+    if clan is None:
+        clan = game.clan
+
+    temp_biome = getattr(clan, "override_biome", None) or clan.biome
     if temp_biome not in constants.BIOME_TYPES:
         print(
             f"WARNING: unrecognised biome {game.clan.biome} in generate_events. Have you added it to BIOME_TYPES "
@@ -479,7 +545,10 @@ def filter_events(
             if not eligible_deputies:
                 continue
 
-        if event.event_id == "gen_new_cat_anyotherclancat1":
+        if event.event_id in (
+            "gen_new_cat_anyotherclancat1",
+            "gen_new_cat_war_any1",
+        ):
             if not other_clan:
                 continue
 
@@ -507,6 +576,31 @@ def filter_events(
             if not eligible_warriors:
                 continue
 
+        if event.event_id == "gen_new_cat_war_anydefect1":
+            if not other_clan:
+                continue
+
+            if (
+                not other_clan.deputy
+                or other_clan.deputy.dead
+                or other_clan.deputy.status.group_ID != other_clan.group_ID
+                or other_clan.deputy.status.rank != CatRank.DEPUTY
+            ):
+                continue
+
+        if event.event_id == "gen_new_cat_war_anydefect2":
+            if not other_clan:
+                continue
+
+            if (
+                not other_clan.medicine_cat
+                or other_clan.medicine_cat.dead
+                or other_clan.medicine_cat.status.group_ID != other_clan.group_ID
+                or other_clan.medicine_cat.status.rank != CatRank.MEDICINE_CAT
+            ):
+                continue
+
+
         if event.event_id in (
             "gen_misc_any_nothostile_otherclanapp1",
             "gen_new_cat_any_nothostile_otherclanapp2",
@@ -522,6 +616,51 @@ def filter_events(
             ]
 
             if not eligible_apprentices:
+                continue
+
+        if event.event_id == "gen_new_cat_war_queen_with_litter":
+            if not other_clan:
+                continue
+
+            eligible_queens = [
+                queen for queen in Cat.all_cats.values()
+                if not queen.dead
+                and queen.status.group_ID == other_clan.group_ID
+                and queen.status.rank == CatRank.WARRIOR
+                and any(
+                    kit.parent1 == queen.ID
+                    and not kit.dead
+                    and kit.status.group_ID == other_clan.group_ID
+                    and kit.age.is_baby()
+                    for kit in Cat.all_cats.values()
+                )
+            ]
+
+            if not eligible_queens:
+                continue
+
+        # Stolen kit events require real kits with a living parent.
+        if event.event_id in (
+            "gen_new_cat_war_stolenkits1",
+            "gen_new_cat_war_stolenkits2",
+        ):
+            if not other_clan:
+                continue
+
+            eligible_parents = [
+                parent for parent in Cat.all_cats.values()
+                if not parent.dead
+                and parent.status.group_ID == other_clan.group_ID
+                and any(
+                    kit.parent1 == parent.ID
+                    and not kit.dead
+                    and kit.status.group_ID == other_clan.group_ID
+                    and kit.age.is_baby()
+                    for kit in Cat.all_cats.values()
+                )
+            ]
+
+            if not eligible_parents:
                 continue
 
         # check if event is in allowed or excluded
@@ -544,7 +683,7 @@ def filter_events(
             if set(event.sub_type) != set(sub_types):
                 continue
 
-        if not event_for_location(event.location):
+        if not event_for_location(event.location, clan=clan):
             continue
 
         if not event_for_season(event.season):

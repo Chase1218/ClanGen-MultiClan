@@ -2392,5 +2392,66 @@
                 }
             }
         ]
+    },
+    {
+        "event_id": "gen_single_romance2",
+        "location": ["any"],
+        "season": ["newleaf", "greenleaf", "leaf-fall"],
+        "tags": ["romance"],
+        "sub_type": [],
+        "frequency": 2,
+        "event_text": [
+            "Caught in a sudden downpour near the border, m_c and r_c find shelter together. By the time the rain stops, neither seems eager to leave."
+        ],
+        "m_c": {
+            "age": ["-adolescent"]
+        },
+        "r_c": {
+            "age": ["-adolescent"]
+        },
+        "relationships": [
+            {
+                "cats_from": ["m_c"],
+                "cats_to": ["r_c"],
+                "values": ["like", "romance", "comfort"],
+                "amount": 10,
+                "mutual": true,
+                "log": {
+                    "cats_from": "cat_from and cat_to sheltered from a storm together and grew closer."
+                }
+            }
+        ]
+    },
+    {
+        "event_id": "gen_single_romance3",
+        "location": ["any"],
+        "season": ["any"],
+        "tags": ["romance"],
+        "sub_type": [],
+        "frequency": 2,
+        "event_text": [
+            "Unable to stop thinking about each other, m_c and r_c sneak away from their respective Clans to spend the night together beneath the stars.",
+            "m_c waits anxiously at the border until r_c finally appears. The two spend hours talking beneath the moonlight, neither wanting the night to end."
+        ],
+        "m_c": {
+            "age": ["-adolescent"],
+            "relationship_status": ["fancies"]
+        },
+        "r_c": {
+            "age": ["-adolescent"],
+            "relationship_status": ["fancies"]
+        },
+        "relationships": [
+            {
+                "cats_from": ["m_c"],
+                "cats_to": ["r_c"],
+                "values": ["romance", "like", "comfort"],
+                "amount": 15,
+                "mutual": true,
+                "log": {
+                    "cats_from": "cat_from and cat_to secretly spent the night together beneath the stars."
+                }
+            }
+        ]
     }
 ]

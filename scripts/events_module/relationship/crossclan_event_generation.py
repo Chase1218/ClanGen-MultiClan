@@ -325,6 +325,30 @@ def filter_events(
                 if c in allowable_cats:
                     allowable_cats.remove(c)
 
+            event_tags = chosen_event.tags
+            if "romance" in event_tags:
+                allowable_cats = [
+                    cat for cat in allowable_cats
+                    if main_cat.is_potential_mate(
+                        cat, for_love_interest=True
+                    )
+                ]
+                event_tags = [
+                    tag for tag in event_tags if tag != "romance"
+                ]
+            if chosen_event.event_id == "gen_single_romance3":
+                min_romance = get_config(
+                    "relationship.value_intervals.neutral"
+                )
+
+                allowable_cats = [
+                    cat for cat in allowable_cats
+                    if cat.ID in main_cat.relationships
+                    and main_cat.ID in cat.relationships
+                    and main_cat.relationships[cat.ID].romance > min_romance
+                    and cat.relationships[main_cat.ID].romance > min_romance
+                ]
+                
             chosen_cat = cat_for_event(
                 constraint_dict=chosen_event.r_c[i].copy(),
                 possible_cats=allowable_cats,
@@ -334,7 +358,7 @@ def filter_events(
                 ).copy(),
                 injuries=r_c_injuries,
                 return_id=False,
-                tags=chosen_event.tags,
+                tags=event_tags,
             )
 
             if not chosen_cat:

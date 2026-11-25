@@ -337,18 +337,105 @@ class ShortEvent:
         elif self.event_id in (
             "gen_new_cat_anyotherclancat1",
             "gen_new_cat_anyotherclancat2",
+            "gen_new_cat_war_any1",
+            "gen_new_cat_war_anydefect1",
+            "gen_new_cat_war_anydefect2",
         ):
             self.new_cats.append([self.defecting_cat])
             self.all_involved_cat_ids.append(self.defecting_cat.ID)
             self.defecting_cat.status.add_to_group(
                 new_group_ID=clan.group_ID,
                 age=self.defecting_cat.age,
-                become_rank=CatRank.WARRIOR,
+                become_rank=(
+                    CatRank.MEDICINE_CAT
+                    if self.event_id == "gen_new_cat_war_anydefect2"
+                    else CatRank.WARRIOR
+                ),
             )
+
+            if self.event_id == "gen_new_cat_war_anydefect1":
+                if (
+                    other_clan.deputy
+                    and other_clan.deputy.ID == self.defecting_cat.ID
+                ):
+                    other_clan.deputy = None
+
+            if self.event_id == "gen_new_cat_war_anydefect2":
+                if (
+                    other_clan.medicine_cat
+                    and other_clan.medicine_cat.ID == self.defecting_cat.ID
+                ):
+                    other_clan.medicine_cat = None
+
             from scripts.events_module.outsider.recruitment_modifiers import (
                 get_defection_relation_penalty,
             )
             self.other_clan["changed"] = get_defection_relation_penalty(other_clan)
+            if self.event_id in (
+                "gen_new_cat_war_any1",
+                "gen_new_cat_war_anydefect1",
+            ):
+                self.defecting_cat.backstory = "otherclan1"
+
+            if self.event_id == "gen_new_cat_war_anydefect2":
+                self.defecting_cat.backstory = "medicine_cat"
+
+        elif self.event_id == "gen_new_cat_war_queen_with_litter":
+            # Use an existing queen and her actual kittens.
+            self.new_cats.append([self.defecting_queen])
+            self.new_cats.append(self.defecting_kits)
+
+            self.all_involved_cat_ids.append(self.defecting_queen.ID)
+
+            for kit in self.defecting_kits:
+                self.all_involved_cat_ids.append(kit.ID)
+
+            # Transfer the queen and her existing kittens together.
+            for cat in [self.defecting_queen] + self.defecting_kits:
+                cat.status.add_to_group(
+                    new_group_ID=clan.group_ID,
+                    age=cat.age,
+                    become_rank=cat.status.rank,
+                )
+
+            from scripts.events_module.outsider.recruitment_modifiers import (
+                get_defection_relation_penalty,
+            )
+
+            self.other_clan["changed"] = get_defection_relation_penalty(other_clan)
+
+        elif self.event_id in (
+            "gen_new_cat_war_stolenkits1",
+            "gen_new_cat_war_stolenkits2",
+        ):
+            # Use the actual parent and their existing kittens.
+            self.new_cats.append([self.stolen_parent])
+            self.new_cats.append(self.stolen_kits)
+
+            self.all_involved_cat_ids.append(self.stolen_parent.ID)
+
+            for kit in self.stolen_kits:
+                self.all_involved_cat_ids.append(kit.ID)
+
+            # Move the stolen kittens into the receiving Clan.
+            for kit in self.stolen_kits:
+                kit.status.add_to_group(
+                    new_group_ID=clan.group_ID,
+                    age=kit.age,
+                    become_rank=CatRank.KITTEN,
+                )
+                kit.backstory = "stolenkit1"
+
+            # The parent leaves their Clan to search for the stolen litter.
+            if self.event_id == "gen_new_cat_war_stolenkits1":
+                self.stolen_parent.become_lost()
+                self.stolen_parent.backstory = "stolenkit2"
+
+            # The thief raises the stolen kitten as their own.
+            if self.event_id == "gen_new_cat_war_stolenkits2":
+                for kit in self.stolen_kits:
+                    if self.main_cat.ID not in kit.adoptive_parents:
+                        kit.set_adoptive_parent(self.main_cat)
 
         else:
             # Generate new cats for normal recruitment events

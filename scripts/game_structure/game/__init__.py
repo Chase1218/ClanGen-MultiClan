@@ -45,6 +45,9 @@ last_screen_forupdate = GameScreen.START
 last_screen_forProfile = GameScreen.LIST
 last_list_forProfile = None
 
+# The Clan currently being viewed.
+selected_clan = None
+
 patrol_cats = {}
 updated_afterlife_cats = set()
 patrolled = []
