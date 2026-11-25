@@ -54,7 +54,10 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 Then restart your terminal and check if uv is installed by running `uv --version`
 
 ### Running the game via the helper scripts
-#### Linux, macOS
+#### macOS
+Double click the `run.command` script. The first time, right-click it and choose Open, because your Mac will warn you about it.
+
+#### Linux
 Double click the `run.sh` script or open it in the terminal via `./run.sh` with the current working directory set to the game's root directory.
 
 #### Windows
